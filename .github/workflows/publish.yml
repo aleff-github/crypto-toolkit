@@ -148,6 +148,7 @@ jobs:
           name: Crypto-Toolkit-${{ inputs.version }}
           path: ${{ env.VSIX }}
           if-no-files-found: error
+          retention-days: 7
 
       - name: Commit the release version to main
         env:
