@@ -117,7 +117,7 @@ jobs:
           node scripts/verify-marketplace.js
 
       - name: Install pinned publishing tools
-        run: npm install --global --no-audit --no-fund @vscode/vsce@4.0.0 ovsx@1.2.0
+        run: npm install --global --no-audit --no-fund @vscode/vsce@4.1.1 ovsx@1.2.0
 
       - name: Package once and verify the VSIX
         env:
