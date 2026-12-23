@@ -39,6 +39,16 @@ function asNumber(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+/** Returns undefined for values outside the range supported by Date. */
+function toIsoSeconds(value: number): string | undefined {
+  const date = new Date(value * 1000);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+function isUnsigned(header: JwtJson): boolean {
+  return typeof header.alg === 'string' && header.alg.toLowerCase() === 'none';
+}
+
 function analyzeJwt(header: JwtJson, payload: JwtJson): string[] {
   const warnings: string[] = [];
   const now = Math.floor(Date.now() / 1000);
@@ -46,7 +56,7 @@ function analyzeJwt(header: JwtJson, payload: JwtJson): string[] {
 
   if (!alg) {
     warnings.push('JWT header does not contain alg.');
-  } else if (alg.toLowerCase() === 'none') {
+  } else if (isUnsigned(header)) {
     warnings.push('JWT uses alg=none. Do not trust this token unless unsigned tokens are explicitly expected.');
   }
 
@@ -54,11 +64,11 @@ function analyzeJwt(header: JwtJson, payload: JwtJson): string[] {
   const nbf = asNumber(payload.nbf);
 
   if (exp !== undefined && exp < now) {
-    warnings.push(`Token expired at ${new Date(exp * 1000).toISOString()}.`);
+    warnings.push(`Token expired at ${toIsoSeconds(exp) ?? exp}.`);
   }
 
   if (nbf !== undefined && nbf > now) {
-    warnings.push(`Token is not valid before ${new Date(nbf * 1000).toISOString()}.`);
+    warnings.push(`Token is not valid before ${toIsoSeconds(nbf) ?? nbf}.`);
   }
 
   if (exp === undefined) {
@@ -72,9 +82,9 @@ function decodeJwt(input: string): DecodedJwt {
   const token = input.trim().replace(/^Authorization:\s*Bearer\s+/i, '').replace(/^Bearer\s+/i, '');
   const parts = token.split('.');
 
-  if (parts.length !== 3 || parts.some((part) => part.length === 0)) {
+  if (parts.length !== 3 || !parts[0] || !parts[1]) {
     throw new UserFacingError('Malformed JWT. JWT Decode failed.', {
-      reason: `Expected 3 non-empty dot-separated segments, found ${parts.length}.`,
+      reason: `Expected 3 dot-separated segments with a non-empty header and payload, found ${parts.length} segment(s).`,
       expected: 'header.payload.signature',
       hint: 'Select only the compact JWT token or a full Authorization: Bearer header. Five-segment tokens are usually JWE and cannot be decoded without a key.'
     });
@@ -83,6 +93,15 @@ function decodeJwt(input: string): DecodedJwt {
   const [encodedHeader, encodedPayload, signature] = parts;
   const header = parseJsonPart(encodedHeader, 'header');
   const payload = parseJsonPart(encodedPayload, 'payload');
+
+  // RFC 7519 unsecured JWTs have an empty signature; any other algorithm needs one.
+  if (!signature && !isUnsigned(header)) {
+    throw new UserFacingError('Malformed JWT. JWT Decode failed.', {
+      reason: 'The signature segment is empty, but the header does not use alg=none.',
+      expected: 'header.payload.signature',
+      hint: 'Check that the whole token is selected.'
+    });
+  }
 
   return {
     header,
@@ -97,8 +116,9 @@ function enrichClaims(payload: JwtJson): JwtJson {
 
   for (const key of ['exp', 'iat', 'nbf']) {
     const value = asNumber(payload[key]);
-    if (value !== undefined) {
-      out[`${key}_iso`] = new Date(value * 1000).toISOString();
+    const iso = value === undefined ? undefined : toIsoSeconds(value);
+    if (iso !== undefined) {
+      out[`${key}_iso`] = iso;
     }
   }
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.2 - Unreleased
+
+### Fixed
+
+- JSON Pretty/Minify and Smart Detect keep large integers, decimals and duplicate keys exactly as written.
+- Base64, Base64URL, Hex and AES decoding show binary data as hex in the side panel instead of replacing the selection with corrupted text.
+- AES-GCM Decrypt rejects truncated authentication tags.
+- AES Decrypt reads `iv`, `nonce` and `tag` as hex when the payload declares `"encoding": "hex"`.
+- Pressing Esc on an AES encoding prompt cancels the operation.
+- Decode JWT accepts unsecured `alg=none` tokens with an empty signature, and out-of-range dates no longer fail.
+- Smart Detect no longer slows down sharply on long selections; selections over 1,000,000 characters are rejected.
+- Smart Detect recognizes UUID versions 6 to 8 and `0x`-prefixed hex. Hex Decode also accepts the `0x` prefix.
+- HTML Decode supports common named entities and leaves invalid code points unchanged.
+- Unix Timestamp Decode accepts only 10 or 13 digits.
+- Corrected typos, including the install command in the README.
+
+### Added
+
+- `LICENSE` file (GPL-3.0).
+- Continuous integration checks on pushes to `main` and on pull requests.
+
 ## 1.0.0 - 2026-05-07
 
 Initial Marketplace-ready release.

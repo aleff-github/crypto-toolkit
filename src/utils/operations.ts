@@ -2,10 +2,11 @@ import * as vscode from 'vscode';
 import { randomBytes, randomUUID } from 'crypto';
 import { Operation } from '../commands/types';
 import { UserFacingError } from './errors';
+import { formatJsonText } from './json';
 
-function parseJson(input: string): unknown {
+function formatJson(input: string, indent: string): string {
   try {
-    return JSON.parse(input) as unknown;
+    return formatJsonText(input, indent);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'JSON.parse failed.';
     throw new UserFacingError('Malformed JSON input. JSON operation failed.', {
@@ -20,7 +21,7 @@ export const jsonPretty: Operation = {
   id: 'cryptoToolkit.utility.jsonPretty',
   title: 'JSON Pretty',
   run(input) {
-    return { text: JSON.stringify(parseJson(input), null, 2), language: 'json' };
+    return { text: formatJson(input, '  '), language: 'json' };
   }
 };
 
@@ -28,7 +29,7 @@ export const jsonMinify: Operation = {
   id: 'cryptoToolkit.utility.jsonMinify',
   title: 'JSON Minify',
   run(input) {
-    return { text: JSON.stringify(parseJson(input)), language: 'json' };
+    return { text: formatJson(input, ''), language: 'json' };
   }
 };
 
@@ -37,7 +38,7 @@ export const unixDecode: Operation = {
   title: 'Unix Timestamp Decode',
   run(input) {
     const raw = input.trim();
-    if (!/^\d{10,13}$/.test(raw)) {
+    if (!/^(?:\d{10}|\d{13})$/.test(raw)) {
       throw new UserFacingError('Unix Timestamp Decode failed.', {
       reason: `The selection is ${raw.length} character(s) long and is not a 10- or 13-digit numeric timestamp.`,
       expected: '10 digits for seconds or 13 digits for milliseconds.',

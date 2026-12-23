@@ -30,8 +30,8 @@ function tryBase64Text(value: string): { ok: boolean; printable?: number; decode
   try {
     const padded = compact.padEnd(Math.ceil(compact.length / 4) * 4, '=');
     const decoded = Buffer.from(padded, 'base64');
-    const roundTrip = decoded.toString('base64').replace(/=+$/g, '');
-    if (roundTrip !== compact.replace(/=+$/g, '')) return { ok: false, reason: 'Base64 round-trip check failed' };
+    const roundTrip = decoded.toString('base64').replace(/(?<!=)=+$/, '');
+    if (roundTrip !== compact.replace(/(?<!=)=+$/, '')) return { ok: false, reason: 'Base64 round-trip check failed' };
     const text = decoded.toString('utf8');
     return { ok: true, printable: printableScore(text), decodedPreview: text.replace(/\s+/g, ' ').slice(0, 90) };
   } catch (error) {
@@ -40,7 +40,7 @@ function tryBase64Text(value: string): { ok: boolean; printable?: number; decode
 }
 
 function tryBase64UrlJson(value: string): { ok: boolean; reason?: string } {
-  const compact = value.replace(/\s+/g, '').replace(/=+$/g, '');
+  const compact = value.replace(/\s+/g, '').replace(/(?<!=)=+$/, '');
   if (!compact) return { ok: false, reason: 'empty input' };
   if (compact.length % 4 === 1) return { ok: false, reason: 'length modulo 4 equals 1' };
   if (!isBase64UrlCharset(compact)) return { ok: false, reason: 'contains characters outside the Base64URL alphabet' };
@@ -204,10 +204,11 @@ export function explainDetectorChecks(input: string): DetectorCheck[] {
     push('Base64URL', 'rejected', ['input does not match the Base64URL alphabet or is too short']);
   }
 
-  if (/^[0-9a-fA-F]+$/.test(compact)) {
-    push('Hex', compact.length % 2 === 0 && compact.length >= 8 ? 'accepted' : 'rejected', [
-      compact.length % 2 === 0 ? 'even number of hex characters' : 'odd number of hex characters',
-      compact.length >= 8 ? 'length is large enough for decoding' : 'too short; likely ambiguous'
+  const hex = compact.replace(/^0x/i, '');
+  if (/^[0-9a-fA-F]+$/.test(hex)) {
+    push('Hex', hex.length % 2 === 0 && hex.length >= 8 ? 'accepted' : 'rejected', [
+      hex.length % 2 === 0 ? 'even number of hex characters' : 'odd number of hex characters',
+      hex.length >= 8 ? 'length is large enough for decoding' : 'too short; likely ambiguous'
     ]);
   } else {
     push('Hex', 'rejected', ['contains non-hex characters']);

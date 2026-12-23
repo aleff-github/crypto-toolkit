@@ -2,6 +2,9 @@ import { Operation, OperationResult } from '../commands/types';
 import { collectSmartInputVariants, smartDecode, smartDecodeReport } from './smartDecode';
 import { candidateReasons, explainDetectorChecks, DetectorCheck } from './explain';
 import { SmartDecodeCandidate } from './types';
+import { UserFacingError } from '../utils/errors';
+
+const MAX_INPUT_CHARS = 1_000_000;
 
 function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -153,8 +156,8 @@ function checkCloseness(check: DetectorCheck): number {
   return score;
 }
 
-function renderChecks(checks: DetectorCheck[], limitr?: number): string {
-  const items = (limitr ? checks.slice(0, limitr) : checks)
+function renderChecks(checks: DetectorCheck[], limit?: number): string {
+  const items = (limit ? checks.slice(0, limit) : checks)
     .map((check) => `<div class="card">
       <div class="row"><span class="pill">${escapeHtml(check.detector)}</span><span class="pill">${escapeHtml(check.status)}</span></div>
       <ul>${check.reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
@@ -212,6 +215,14 @@ export const smartDetectAndDecode: Operation = {
   id: 'cryptoToolkit.smart.detectAndDecode',
   title: 'Detect',
   run(input, context): OperationResult {
+    if (input.length > MAX_INPUT_CHARS) {
+      throw new UserFacingError('Selection too large for Smart Detect.', {
+        reason: `The selection has ${input.length} characters.`,
+        expected: `At most ${MAX_INPUT_CHARS} characters.`,
+        hint: 'Select only the value to inspect, or use a specific Decode command.'
+      });
+    }
+
     const threshold = context.settings.smartDecodeMinimumConfidence;
     const maxCandidates = context.settings.smartDecodeMaxCandidates;
     const candidates = smartDecode(input, {

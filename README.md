@@ -136,7 +136,7 @@ AES encryption outputs JSON, making decryption easier and less error-prone:
 }
 ```
 
-For CBC, `tag` is omitrted.
+For CBC, `tag` is omitted.
 
 ## Privacy and security
 
@@ -144,14 +144,14 @@ Crypto Toolkit is local-first by design: no telemetry, analytics, remote API cal
 
 Secrets entered for HMAC/AES are requested through VS Code password prompts and are processed in memory only for the requested operation.
 
-## Limitrations
+## Limitations
 
 Crypto Toolkit is a developer utility. It is not a substitute for production key management, a protocol audit, or a dedicated cryptography review.
 
 ## Development
 
 ```bash
-npm install --omitr=optional
+npm install --omit=optional
 npm run compile
 npm run check
 ```

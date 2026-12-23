@@ -1,6 +1,7 @@
 import { Operation } from '../commands/types';
-import { fromBase64, fromBase64Url, fromHex, toBase64Url } from '../crypto/buffer';
+import { decodedBytesResult, fromBase64, fromBase64Url, fromHex, toBase64Url } from '../crypto/buffer';
 import { UserFacingError } from '../utils/errors';
+import { decodeHtmlEntities } from './html';
 
 function htmlEncodeText(input: string): string {
   return input
@@ -9,33 +10,6 @@ function htmlEncodeText(input: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-function htmlDecodeText(input: string): string {
-  const named: Record<string, string> = {
-    amp: '&',
-    lt: '<',
-    gt: '>',
-    quot: '"',
-    apos: "'",
-    '#39': "'"
-  };
-
-  return input.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]+);/g, (match, entity: string) => {
-    if (Object.prototype.hasOwnProperty.call(named, entity)) {
-      return named[entity];
-    }
-
-    if (entity.startsWith('#x')) {
-      return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
-    }
-
-    if (entity.startsWith('#')) {
-      return String.fromCodePoint(Number.parseInt(entity.slice(1), 10));
-    }
-
-    return match;
-  });
 }
 
 export const base64Encode: Operation = {
@@ -82,7 +56,7 @@ export const base64Decode: Operation = {
   id: 'cryptoToolkit.decode.base64',
   title: 'Base64 Decode',
   run(input) {
-    return { text: fromBase64(input).toString('utf8'), language: 'plaintext' };
+    return decodedBytesResult(fromBase64(input));
   }
 };
 
@@ -90,7 +64,7 @@ export const base64UrlDecode: Operation = {
   id: 'cryptoToolkit.decode.base64url',
   title: 'Base64URL Decode',
   run(input) {
-    return { text: fromBase64Url(input).toString('utf8'), language: 'plaintext' };
+    return decodedBytesResult(fromBase64Url(input));
   }
 };
 
@@ -98,7 +72,7 @@ export const hexDecode: Operation = {
   id: 'cryptoToolkit.decode.hex',
   title: 'Hex Decode',
   run(input) {
-    return { text: fromHex(input).toString('utf8'), language: 'plaintext' };
+    return decodedBytesResult(fromHex(input));
   }
 };
 
@@ -122,6 +96,6 @@ export const htmlDecode: Operation = {
   id: 'cryptoToolkit.decode.html',
   title: 'HTML Decode',
   run(input) {
-    return { text: htmlDecodeText(input), language: 'plaintext' };
+    return { text: decodeHtmlEntities(input), language: 'plaintext' };
   }
 };

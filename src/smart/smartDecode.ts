@@ -17,15 +17,24 @@ function uniq(values: string[]): string[] {
   return out;
 }
 
-function extractFencedBlocks(input: string): string[] {
+/** Returns the text between each open/close marker pair, scanning the input once. */
+function extractBetween(input: string, open: string, close: string): string[] {
   const values: string[] = [];
-  const regex = /```[\w-]*\s*([\s\S]*?)```/g;
-  for (const match of input.matchAll(regex)) {
-    if (match[1]) {
-      values.push(match[1]);
-    }
+  let start = input.indexOf(open);
+  while (start !== -1) {
+    const bodyStart = start + open.length;
+    const end = input.indexOf(close, bodyStart);
+    if (end === -1) break;
+    if (end > bodyStart) values.push(input.slice(bodyStart, end));
+    start = input.indexOf(open, end + close.length);
   }
   return values;
+}
+
+function extractFencedBlocks(input: string): string[] {
+  return extractBetween(input, '```', '```')
+    .map((block) => block.replace(/^[\w-]*\s*/, ''))
+    .filter(Boolean);
 }
 
 function extractPlaygroundMarkers(input: string): string[] {
@@ -38,10 +47,28 @@ function extractPlaygroundMarkers(input: string): string[] {
     values.push(trimmed.slice(3, -3));
   }
 
-  const markerRegex = /<<<([\s\S]*?)>>>/g;
-  for (const match of trimmed.matchAll(markerRegex)) {
-    if (match[1]) {
-      values.push(match[1]);
+  return [...values, ...extractBetween(trimmed, '<<<', '>>>')];
+}
+
+/**
+ * Finds bare compact JWT (3 segments) and JWE (5 segments) tokens. Splitting whole
+ * character runs on dots keeps this linear; a single regex rescans long runs from
+ * every word boundary.
+ */
+function extractCompactJoseTokens(input: string): string[] {
+  const values: string[] = [];
+  const isLong = (segment: string | undefined) => segment !== undefined && segment.length >= 8;
+
+  for (const [run] of input.matchAll(/[A-Za-z0-9_.-]+/g)) {
+    const segments = run.replace(/^-+/, '').split('.');
+    let index = 0;
+    while (index + 2 < segments.length) {
+      const isJwe = isLong(segments[index]) && isLong(segments[index + 2])
+        && isLong(segments[index + 3]) && isLong(segments[index + 4]);
+      const isJwt = isLong(segments[index]) && isLong(segments[index + 1]);
+      if (isJwe) values.push(segments.slice(index, index + 5).join('.'));
+      if (isJwt) values.push(segments.slice(index, index + 3).join('.'));
+      index += isJwe ? 5 : isJwt ? 3 : 1;
     }
   }
 
@@ -83,20 +110,12 @@ function extractInterestingTokens(input: string): string[] {
     values.push(match[0]);
   }
 
-  const bareJweRegex = /\b[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
-  for (const match of input.matchAll(bareJweRegex)) {
-    values.push(match[0]);
-  }
-
   const jwtRegex = /(?:Authorization\s*:\s*)?Bearer\s+[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/gi;
   for (const match of input.matchAll(jwtRegex)) {
     values.push(match[0]);
   }
 
-  const bareJwtRegex = /\b[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*\b/g;
-  for (const match of input.matchAll(bareJwtRegex)) {
-    values.push(match[0]);
-  }
+  values.push(...extractCompactJoseTokens(input));
 
   // PASETO, OTPAuth, and common secret-token lines.
   const pasetoRegex = /\bv[1-4]\.(?:local|public)\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?\b/gi;

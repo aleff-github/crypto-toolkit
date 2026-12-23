@@ -29,10 +29,6 @@ export function looksLikeJsonText(value: string): boolean {
   return safeJsonParse(trimmed) !== undefined;
 }
 
-export function stringifyJson(value: unknown): string {
-  return JSON.stringify(value, null, 2);
-}
-
 export function isMostlyPrintable(value: string): boolean {
   if (value.length === 0) {
     return false;

@@ -2,7 +2,7 @@
   "name": "crypto-toolkit",
   "displayName": "Crypto Toolkit",
   "description": "Offline cryptography, encoding, hashing, JWT, AES, HMAC and developer utility toolkit for VS Code.",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "publisher": "aleff",
   "license": "GPL-3.0-or-later",
   "engines": {

@@ -1,7 +1,9 @@
 import { Buffer } from 'buffer';
 import { createHash, createPrivateKey, createPublicKey, X509Certificate, KeyObject } from 'crypto';
 import { fromBase64, fromHex, toBase64Url } from '../crypto/buffer';
-import { SmartDecodeCandidate, DetectorContext, SmartDetector } from './types';
+import { decodeHtmlEntities } from '../encoders/html';
+import { formatJsonText } from '../utils/json';
+import { SmartDecodeCandidate, SmartDetector } from './types';
 import {
   clampConfidence,
   containsHtmlEntity,
@@ -14,8 +16,7 @@ import {
   looksLikeJsonText,
   makePreview,
   printableScore,
-  safeJsonParse,
-  stringifyJson
+  safeJsonParse
 } from './scoring';
 
 function candidate(base: Omit<SmartDecodeCandidate, 'confidence'> & { confidence: number }): SmartDecodeCandidate {
@@ -58,43 +59,6 @@ function decodeUriComponentSafe(value: string): string | undefined {
   }
 }
 
-function decodeHtmlEntities(input: string): string {
-  const named: Record<string, string> = {
-    amp: '&',
-    lt: '<',
-    gt: '>',
-    quot: '"',
-    apos: "'",
-    '#39': "'",
-    nbsp: '\u00a0',
-    colon: ':',
-    sol: '/',
-    equals: '=',
-    lpar: '(',
-    rpar: ')',
-    comma: ',',
-    semi: ';'
-  };
-
-  return input.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]+);/g, (match, entity: string) => {
-    if (Object.prototype.hasOwnProperty.call(named, entity)) {
-      return named[entity];
-    }
-
-    if (entity.startsWith('#x')) {
-      const code = Number.parseInt(entity.slice(2), 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : match;
-    }
-
-    if (entity.startsWith('#')) {
-      const code = Number.parseInt(entity.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : match;
-    }
-
-    return match;
-  });
-}
-
 function parseJwtPart(value: string): Record<string, unknown> | undefined {
   const decoded = base64UrlToBufferStrict(value)?.toString('utf8');
   if (!decoded) {
@@ -102,6 +66,10 @@ function parseJwtPart(value: string): Record<string, unknown> | undefined {
   }
   const parsed = safeJsonParse(decoded);
   return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : undefined;
+}
+
+function isUnsignedAlg(alg: unknown): boolean {
+  return typeof alg === 'string' && alg.toLowerCase() === 'none';
 }
 
 function toIsoSeconds(value: unknown): string | undefined {
@@ -147,7 +115,7 @@ export const detectJwt: SmartDetector = ({ originalInput, trimmedInput }) => {
   if (parts[2].length > 0) confidence += 3;
   if (/^Authorization\s*:/i.test(trimmedInput) || /^Bearer\s+/i.test(trimmedInput)) confidence += 5;
 
-  if (header.alg === 'none') {
+  if (isUnsignedAlg(header.alg)) {
     warnings.push('JWT uses alg=none. Treat unsigned tokens with extreme caution.');
   }
 
@@ -203,7 +171,7 @@ export const detectJson: SmartDetector = ({ originalInput, trimmedInput }) => {
     label: 'JSON Pretty',
     confidence,
     input: originalInput,
-    output: stringifyJson(parsed),
+    output: formatJsonText(trimmedInput),
     preview: `${Array.isArray(parsed) ? 'array' : typeof parsed}${countObjectKeys(parsed) ? `, ${countObjectKeys(parsed)} keys` : ''}`,
     warnings: [],
     language: 'json'
@@ -243,7 +211,7 @@ export const detectBase64: SmartDetector = ({ originalInput, compactInput }) => 
       label: 'Base64 Decode',
       confidence,
       input: originalInput,
-      output: looksLikeJsonText(output) ? stringifyJson(safeJsonParse(output)) : output,
+      output: looksLikeJsonText(output) ? formatJsonText(output) : output,
       preview: makePreview(output),
       warnings: [],
       language: looksLikeJsonText(output) ? 'json' : 'plaintext',
@@ -288,7 +256,7 @@ export const detectBase64Url: SmartDetector = ({ originalInput, compactInput }) 
     label: 'Base64URL Decode',
     confidence,
     input: originalInput,
-    output: looksLikeJsonText(output) ? stringifyJson(safeJsonParse(output)) : output,
+    output: looksLikeJsonText(output) ? formatJsonText(output) : output,
     preview: makePreview(output),
     warnings: [],
     language: looksLikeJsonText(output) ? 'json' : 'plaintext',
@@ -297,7 +265,7 @@ export const detectBase64Url: SmartDetector = ({ originalInput, compactInput }) 
 };
 
 export const detectHex: SmartDetector = ({ originalInput, compactInput }) => {
-  const compact = compactInput;
+  const compact = compactInput.replace(/^0x/i, '');
   if (compact.length < 8 || compact.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(compact)) {
     return [];
   }
@@ -321,7 +289,7 @@ export const detectHex: SmartDetector = ({ originalInput, compactInput }) => {
       label: 'Hex Decode',
       confidence,
       input: originalInput,
-      output: looksLikeJsonText(output) ? stringifyJson(safeJsonParse(output)) : output,
+      output: looksLikeJsonText(output) ? formatJsonText(output) : output,
       preview: makePreview(output),
       warnings: [],
       language: looksLikeJsonText(output) ? 'json' : 'plaintext',
@@ -333,7 +301,7 @@ export const detectHex: SmartDetector = ({ originalInput, compactInput }) => {
 };
 
 export const detectUrlEncoded: SmartDetector = ({ originalInput, trimmedInput }) => {
-  if (!containsPercentEncoding(trimmedInput) && !/[?&][^=\s]+=[^\s]*/.test(trimmedInput)) {
+  if (!containsPercentEncoding(trimmedInput) && !/[?&][^=\s?&]+=/.test(trimmedInput)) {
     return [];
   }
 
@@ -385,7 +353,7 @@ export const detectHtmlEntities: SmartDetector = ({ originalInput, trimmedInput 
 };
 
 export const detectUnixTimestamp: SmartDetector = ({ originalInput, trimmedInput }) => {
-  if (!/^\d{10,13}$/.test(trimmedInput)) {
+  if (!/^(?:\d{10}|\d{13})$/.test(trimmedInput)) {
     return [];
   }
 
@@ -399,7 +367,7 @@ export const detectUnixTimestamp: SmartDetector = ({ originalInput, trimmedInput
   const now = Date.now();
   let confidence = 58;
   if (Math.abs(now - milliseconds) < 1000 * 60 * 60 * 24 * 365 * 15) confidence += 18;
-  if (trimmedInput.length === 10 || trimmedInput.length === 13) confidence += 12;
+  confidence += 12;
 
   return [candidate({
     kind: 'unixTimestamp',
@@ -632,7 +600,7 @@ export const detectPowerShellEncodedCommand: SmartDetector = ({ originalInput, c
 };
 
 export const detectUuid: SmartDetector = ({ originalInput, trimmedInput }) => {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(trimmedInput)) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(trimmedInput)) {
     return [];
   }
 
@@ -700,13 +668,33 @@ function certificateDate(value: string): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
+/**
+ * Returns the label of the first complete armor block whose label matches.
+ * Uses indexOf rather than a backreference regex, which is quadratic on many BEGIN lines.
+ */
+function findArmorLabel(input: string, beginRegex: RegExp): string | undefined {
+  const checked = new Set<string>();
+  for (const match of input.matchAll(beginRegex)) {
+    const label = match[1];
+    if (checked.has(label)) continue;
+    checked.add(label);
+
+    const endMarker = `-----END ${label}-----`;
+    const end = input.lastIndexOf(endMarker);
+    const after = input[end + endMarker.length];
+    if (end > match.index + match[0].length && (after === undefined || after === '\n' || after === '\r')) {
+      return label;
+    }
+  }
+  return undefined;
+}
+
 export const detectPem: SmartDetector = ({ originalInput, trimmedInput }) => {
-  const pemMatch = trimmedInput.match(/^-----BEGIN ([A-Z0-9][A-Z0-9 ]+)-----[\s\S]+-----END \1-----$/m);
-  if (!pemMatch) {
+  const pemType = findArmorLabel(trimmedInput, /^-----BEGIN ([A-Z0-9][A-Z0-9 ]+)-----/gm);
+  if (!pemType) {
     return [];
   }
 
-  const pemType = pemMatch[1];
   const warnings: string[] = [];
 
   if (pemType === 'CERTIFICATE') {
@@ -769,7 +757,7 @@ export const detectPem: SmartDetector = ({ originalInput, trimmedInput }) => {
     try {
       const key = createPrivateKey(trimmedInput);
       const metadata: Record<string, unknown> = { pemType, ...keyMetadata(key) };
-      warnings.push('Private key material is selected. Do not commitr or share this value.');
+      warnings.push('Private key material is selected. Do not commit or share this value.');
       return [candidate({
         kind: 'privateKey',
         label: 'Private Key Inspect',
@@ -841,15 +829,15 @@ export const detectPem: SmartDetector = ({ originalInput, trimmedInput }) => {
 };
 
 export const detectOpenPgp: SmartDetector = ({ originalInput, trimmedInput }) => {
-  const match = trimmedInput.match(/^-----BEGIN PGP ([A-Z ]+)-----[\s\S]+-----END PGP \1-----$/m);
-  if (!match) {
+  const armorLabel = findArmorLabel(trimmedInput, /^-----BEGIN (PGP [A-Z ]+)-----/gm);
+  if (!armorLabel) {
     return [];
   }
 
-  const pgpType = match[1].trim();
+  const pgpType = armorLabel.slice('PGP '.length).trim();
   const warnings: string[] = [];
   if (/PRIVATE KEY/i.test(pgpType)) {
-    warnings.push('OpenPGP private key material is selected. Do not commitr or share this value.');
+    warnings.push('OpenPGP private key material is selected. Do not commit or share this value.');
   }
   const armorHeaders: Record<string, string> = {};
   for (const line of trimmedInput.split(/\r?\n/g)) {
@@ -1005,7 +993,7 @@ export const detectJoseHeader: SmartDetector = ({ originalInput, compactInput })
   if (typeof header.kid === 'string') confidence += 8;
   if (/^(HS|RS|ES|PS|EdDSA|none)/.test(header.alg)) confidence += 10;
   const warnings: string[] = [];
-  if (header.alg === 'none') warnings.push('JOSE header uses alg=none.');
+  if (isUnsignedAlg(header.alg)) warnings.push('JOSE header uses alg=none.');
 
   return [candidate({
     kind: 'joseHeader',
@@ -1293,7 +1281,7 @@ export const detectSecret: SmartDetector = ({ originalInput, trimmedInput }) => 
   for (const pattern of secretPatterns) {
     const match = trimmedInput.match(pattern.regex);
     if (!match) continue;
-    const warnings = ['Possible secret/API key selected. Do not commitr, paste, or share this value.'];
+    const warnings = ['Possible secret/API key selected. Do not commit, paste, or share this value.'];
     const metadata = { provider: pattern.provider, secretType: pattern.type, prefix: trimmedInput.slice(0, Math.min(12, trimmedInput.length)), length: trimmedInput.length };
     return [candidate({
       kind: 'secret',
@@ -1354,13 +1342,13 @@ export const detectSaml: SmartDetector = ({ originalInput, trimmedInput }) => {
     return [];
   }
 
-  const issuer = trimmedInput.match(/<[^>]*Issuer[^>]*>([^<]+)<\/[^>]*Issuer>/i)?.[1]?.trim();
-  const audience = trimmedInput.match(/<[^>]*Audience[^>]*>([^<]+)<\/[^>]*Audience>/i)?.[1]?.trim();
-  const nameId = trimmedInput.match(/<[^>]*NameID[^>]*>([^<]+)<\/[^>]*NameID>/i)?.[1]?.trim();
+  const issuer = trimmedInput.match(/<(?:[\w.-]+:)?Issuer(?:\s[^<>]*)?>([^<]+)<\//i)?.[1]?.trim();
+  const audience = trimmedInput.match(/<(?:[\w.-]+:)?Audience(?:\s[^<>]*)?>([^<]+)<\//i)?.[1]?.trim();
+  const nameId = trimmedInput.match(/<(?:[\w.-]+:)?NameID(?:\s[^<>]*)?>([^<]+)<\//i)?.[1]?.trim();
   const notBefore = trimmedInput.match(/\bNotBefore=["']([^"']+)["']/i)?.[1];
   const notOnOrAfter = trimmedInput.match(/\bNotOnOrAfter=["']([^"']+)["']/i)?.[1];
-  const signaturePresent = /<[^>]*Signature\b/i.test(trimmedInput);
-  const x509Present = /<[^>]*X509Certificate\b/i.test(trimmedInput);
+  const signaturePresent = /<(?:[\w.-]+:)?Signature\b/i.test(trimmedInput);
+  const x509Present = /<(?:[\w.-]+:)?X509Certificate\b/i.test(trimmedInput);
   const warnings: string[] = [];
   if (!signaturePresent) warnings.push('SAML content does not appear to contain an XML Signature element.');
   const now = Date.now();
@@ -1404,19 +1392,21 @@ export const detectWebFrameworkToken: SmartDetector = ({ originalInput, trimmedI
     }
   }
 
-  const rails = trimmedInput.match(/^([A-Za-z0-9+/=_-]{20,})--([A-Za-z0-9+/=_-]{20,})(?:--([A-Za-z0-9+/=_-]{16,}))?$/);
-  if (rails) {
+  const railsParts = trimmedInput.split('--');
+  const isRailsLike = (railsParts.length === 2 || railsParts.length === 3)
+    && railsParts.every((part, index) => part.length >= (index === 2 ? 16 : 20) && /^[A-Za-z0-9+/=_-]+$/.test(part));
+  if (isRailsLike) {
     const warnings = ['Possible Rails signed/encrypted cookie. Verification/decryption requires application secrets.'];
     return [candidate({
       kind: 'webFrameworkToken',
       label: 'Rails Signed/Encrypted Cookie Inspect',
-      confidence: rails[3] ? 82 : 74,
+      confidence: railsParts.length === 3 ? 82 : 74,
       input: originalInput,
-      output: JSON.stringify({ type: 'rails-cookie-like', parts: rails.slice(1).filter(Boolean).map((part) => ({ length: part.length })), encryptedOrSigned: true, warnings }, null, 2),
-      preview: `Rails-like token with ${rails[3] ? 3 : 2} parts`,
+      output: JSON.stringify({ type: 'rails-cookie-like', parts: railsParts.map((part) => ({ length: part.length })), encryptedOrSigned: true, warnings }, null, 2),
+      preview: `Rails-like token with ${railsParts.length} parts`,
       warnings,
       language: 'json',
-      metadata: { framework: 'Rails', partCount: rails[3] ? 3 : 2 },
+      metadata: { framework: 'Rails', partCount: railsParts.length },
       severity: 'warning'
     })];
   }

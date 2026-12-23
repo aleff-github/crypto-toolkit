@@ -45,7 +45,7 @@ async function writeResultToEditor(
   });
 }
 
-async function emitrWarnings(result: OperationResult, showNotifications: boolean): Promise<void> {
+async function emitWarnings(result: OperationResult, showNotifications: boolean): Promise<void> {
   if (!showNotifications || !result.warnings?.length) {
     return;
   }
@@ -98,7 +98,7 @@ export async function executeOperation(operation: Operation, commandId: string):
       await vscode.env.clipboard.writeText(result.text);
     }
 
-    await emitrWarnings(result, settings.showNotifications);
+    await emitWarnings(result, settings.showNotifications);
 
     if (settings.showNotifications && !result.warnings?.length) {
       const suffix = outputMode === 'clipboard' ? ' copied to clipboard.' : outputMode === 'sidePanel' ? ' opened in side panel.' : ' completed.';

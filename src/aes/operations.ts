@@ -1,11 +1,13 @@
 import * as vscode from 'vscode';
 import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
 import { Operation, PreferredEncoding } from '../commands/types';
-import { decodeByEncoding } from '../crypto/buffer';
+import { decodeByEncoding, decodedBytesResult } from '../crypto/buffer';
 import { UserFacingError } from '../utils/errors';
 
 type AesMode = 'cbc' | 'gcm';
 type Direction = 'encrypt' | 'decrypt';
+
+const GCM_TAG_BYTES = 16;
 
 interface ParsedCipherPayload {
   iv?: string;
@@ -28,14 +30,20 @@ function aesAlgorithm(mode: AesMode, key: Buffer): string {
 }
 
 async function pickEncoding(title: string, fallback: PreferredEncoding): Promise<PreferredEncoding> {
-  const items: PreferredEncoding[] = ['utf8', 'hex', 'base64'];
+  // The default comes first so that Enter selects it; Esc cancels the operation.
+  const encodings: PreferredEncoding[] = ['utf8', 'hex', 'base64'];
+  const items = [fallback, ...encodings.filter((encoding) => encoding !== fallback)];
   const selected = await vscode.window.showQuickPick(items, {
     title,
     placeHolder: `Default: ${fallback}`,
     ignoreFocusOut: true
   });
 
-  return (selected as PreferredEncoding | undefined) ?? fallback;
+  if (!selected) {
+    throw new UserFacingError('Operation cancelled.');
+  }
+
+  return selected as PreferredEncoding;
 }
 
 async function promptSecretValue(title: string, prompt: string, password: boolean): Promise<string> {
@@ -188,9 +196,10 @@ async function decrypt(mode: AesMode, input: string, preferredEncoding: Preferre
         hint: 'Select the complete JSON output produced by the matching AES encrypt command.'
       });
     }
-    iv = decodeByEncoding(ivText, 'base64');
+    const fieldEncoding = encoding === 'hex' ? 'hex' : 'base64';
+    iv = decodeByEncoding(ivText, fieldEncoding);
     ciphertext = decodeByEncoding(parsed.ciphertext, encoding);
-    tag = parsed.tag ? decodeByEncoding(parsed.tag, 'base64') : undefined;
+    tag = parsed.tag ? decodeByEncoding(parsed.tag, fieldEncoding) : undefined;
   } else {
     iv = await promptIvForDecrypt(mode, preferredEncoding);
     ciphertext = decodeByEncoding(input, encoding);
@@ -201,6 +210,14 @@ async function decrypt(mode: AesMode, input: string, preferredEncoding: Preferre
   if (mode === 'gcm' && !tag) {
     const tagText = await promptSecretValue('Crypto Toolkit: AES-GCM authentication tag', 'Enter auth tag encoded as base64.', false);
     tag = decodeByEncoding(tagText, 'base64');
+  }
+
+  if (mode === 'gcm' && tag && tag.length !== GCM_TAG_BYTES) {
+    throw new UserFacingError('Invalid AES-GCM authentication tag length.', {
+      reason: `The decoded tag is ${tag.length} byte(s).`,
+      expected: `A full ${GCM_TAG_BYTES}-byte tag. Truncated tags weaken authentication and are rejected.`,
+      hint: 'Use the full AES-GCM encrypt output JSON, including tag.'
+    });
   }
 
   try {
@@ -216,8 +233,9 @@ async function decrypt(mode: AesMode, input: string, preferredEncoding: Preferre
       (decipher as unknown as { setAuthTag(tag: Buffer): void }).setAuthTag(tag);
     }
 
-    const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
-    return { text: plaintext, warnings, language: 'plaintext' as const };
+    const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    const result = decodedBytesResult(plaintext);
+    return { ...result, warnings: [...warnings, ...(result.warnings ?? [])] };
   } catch (error) {
     if (error instanceof UserFacingError) {
       throw error;

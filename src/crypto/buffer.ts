@@ -1,5 +1,5 @@
 import { UserFacingError } from '../utils/errors';
-import { PreferredEncoding } from '../commands/types';
+import { OperationResult, PreferredEncoding } from '../commands/types';
 
 export function bufferFromUtf8(value: string): Buffer {
   return Buffer.from(value, 'utf8');
@@ -54,14 +54,33 @@ export function fromBase64(value: string): Buffer {
   return decoded;
 }
 
+/**
+ * Turns decoded bytes into an operation result. Bytes that are not valid UTF-8 are
+ * shown as hex in the side panel, because writing lossy text over the selection
+ * would destroy the original value.
+ */
+export function decodedBytesResult(bytes: Buffer): OperationResult {
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    return { text, language: 'plaintext' };
+  } catch {
+    return {
+      text: bytes.toString('hex'),
+      language: 'plaintext',
+      outputMode: 'sidePanel',
+      warnings: ['The decoded data is binary, not UTF-8 text. It is shown as hex and the selection was left unchanged.']
+    };
+  }
+}
+
 export function fromHex(value: string): Buffer {
-  const compact = value.trim().replace(/\s+/g, '');
+  const compact = value.trim().replace(/\s+/g, '').replace(/^0x/i, '');
 
   if (compact.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(compact)) {
     throw new UserFacingError('Malformed hex input. Hex Decode failed.', {
       reason: `The selection has ${compact.length} compact character(s) and ${/^[0-9a-fA-F]*$/.test(compact) ? 'uses valid hex characters' : 'contains non-hex characters'}.`,
       expected: 'An even number of characters using only 0-9, a-f, or A-F.',
-      hint: 'Remove prefixes like 0x, separators, quotes, or whitespace that is not part of the hex payload.'
+      hint: 'Remove separators, quotes, or whitespace that is not part of the hex payload.'
     });
   }
 
