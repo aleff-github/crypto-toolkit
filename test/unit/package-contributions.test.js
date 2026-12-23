@@ -64,3 +64,7 @@ test('action-only release contains no Workbench Activity Bar or WebView contribu
   const commandIds = pkg.contributes.commands.map((entry) => entry.command.toLowerCase());
   assert.equal(commandIds.some((id) => id.includes('workbench')), false);
 });
+
+test('extension is enabled in untrusted workspaces', () => {
+  assert.equal(pkg.capabilities.untrustedWorkspaces.supported, true);
+});

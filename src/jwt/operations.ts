@@ -128,7 +128,7 @@ function enrichClaims(payload: JwtJson): JwtJson {
 export const jwtDecode: Operation = {
   id: 'cryptoToolkit.jwt.decode',
   title: 'Decode JWT',
-  run(input) {
+  run(input, context) {
     const decoded = decodeJwt(input);
     return {
       title: 'Decode JWT',
@@ -142,7 +142,9 @@ export const jwtDecode: Operation = {
         warnings: decoded.warnings
       }, null, 2),
       warnings: decoded.warnings,
-      language: 'json'
+      language: 'json',
+      // The signature cannot be rebuilt from the decoded view, so never overwrite the token.
+      outputMode: context.settings.outputMode === 'replace' ? 'sidePanel' : undefined
     };
   }
 };

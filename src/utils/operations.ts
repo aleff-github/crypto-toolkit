@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { randomBytes, randomUUID } from 'crypto';
 import { Operation } from '../commands/types';
-import { UserFacingError } from './errors';
+import { OperationCancelledError, UserFacingError } from './errors';
 import { formatJsonText } from './json';
 
 function formatJson(input: string, indent: string): string {
@@ -113,7 +113,7 @@ export const randomHex: Operation = {
     });
 
     if (bytesText === undefined) {
-      throw new UserFacingError('Operation cancelled.');
+      throw new OperationCancelledError();
     }
 
     return { text: randomBytes(Number(bytesText)).toString('hex'), language: 'plaintext' };
@@ -137,7 +137,7 @@ export const randomBase64: Operation = {
     });
 
     if (bytesText === undefined) {
-      throw new UserFacingError('Operation cancelled.');
+      throw new OperationCancelledError();
     }
 
     return { text: randomBytes(Number(bytesText)).toString('base64'), language: 'plaintext' };

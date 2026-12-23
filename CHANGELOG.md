@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 - Unreleased
+
+### Added
+
+- The extension works in untrusted workspaces (Restricted Mode).
+
+### Changed
+
+- With the `replace` output mode, Decode JWT opens the side panel instead of overwriting the token. Other output modes are unchanged.
+
+### Fixed
+
+- Cancelling a prompt no longer shows an error message.
+- The `smartDecode.showLowConfidence` and `smartDecode.includeReasons` settings now take effect.
+
 ## 1.0.2 - 2026-12-23
 
 ### Fixed

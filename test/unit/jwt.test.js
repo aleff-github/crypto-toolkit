@@ -28,6 +28,8 @@ test('JWT decode returns simple header, payload, signature metadata and ISO time
   assert.equal(parsed.signature.present, true);
   assert.deepEqual(parsed.warnings, []);
   assert.equal(result.outputMode, undefined, 'Decode JWT should respect the configured output mode');
+  const replacing = jwt.jwtDecode.run(token, { commandId: 'test', settings: { outputMode: 'replace' } });
+  assert.equal(replacing.outputMode, 'sidePanel', 'Decode JWT must not overwrite the token');
 });
 
 test('JWT decode accepts Authorization Bearer input and warns on alg=none and expired token', () => {

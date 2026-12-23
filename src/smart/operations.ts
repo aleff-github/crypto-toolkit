@@ -93,7 +93,7 @@ function renderCandidateCard(candidate: SmartDecodeCandidate, index: number): st
   </div>`;
 }
 
-function renderDetectedHtml(input: string, candidates: SmartDecodeCandidate[], threshold: number): string {
+function renderDetectedHtml(input: string, candidates: SmartDecodeCandidate[], threshold: number, includeReasons: boolean): string {
   const best = candidates[0];
   const alternatives = candidates.slice(1);
   const variants = collectSmartInputVariants(input);
@@ -121,8 +121,8 @@ function renderDetectedHtml(input: string, candidates: SmartDecodeCandidate[], t
       <h3>Full result</h3>
       <pre>${escapeHtml(outputPreview(best, 6000) || '[no output]')}</pre>
 
-      <h3>Why this was detected</h3>
-      ${renderReasons(best)}
+      ${includeReasons ? `<h3>Why this was detected</h3>
+      ${renderReasons(best)}` : ''}
 
       <h3>Metadata</h3>
       ${renderMetadata(best.metadata)}
@@ -233,10 +233,14 @@ export const smartDetectAndDecode: Operation = {
 
     if (candidates.length > 0) {
       const best = candidates[0];
+      // Weak candidates are only listed in the details; they never replace the best match.
+      const listed = context.settings.smartDecodeShowLowConfidence
+        ? smartDecode(input, { minimumConfidence: 0, maxCandidates, showLowConfidence: true })
+        : candidates;
       return {
         title: `Crypto Toolkit: Detect · ${best.label}`,
         text: candidatePlainSummary(best),
-        html: renderDetectedHtml(input, candidates, threshold),
+        html: renderDetectedHtml(input, listed, threshold, context.settings.smartDecodeIncludeReasons),
         warnings: best.warnings,
         language: best.language ?? 'plaintext',
         outputMode: 'sidePanel'

@@ -14,6 +14,14 @@ export class UserFacingError extends Error {
   }
 }
 
+/** The user dismissed a prompt. This is a normal outcome, not a failure to report. */
+export class OperationCancelledError extends Error {
+  constructor() {
+    super('Operation cancelled.');
+    this.name = 'OperationCancelledError';
+  }
+}
+
 export function toUserMessage(error: unknown): string {
   if (error instanceof UserFacingError) {
     const details = error.details;

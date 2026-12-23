@@ -88,15 +88,15 @@ Crypto
 
 | Setting | Values | Default | Description |
 |---|---|---:|---|
-| `cryptoToolkit.outputMode` | `replace`, `insert`, `sidePanel`, `clipboard` | `replace` | Controls where results are written. With an empty cursor selection, `replace` inserts at the cursor. |
+| `cryptoToolkit.outputMode` | `replace`, `insert`, `sidePanel`, `clipboard` | `replace` | Controls where results are written. With an empty cursor selection, `replace` inserts at the cursor. Decode JWT and binary results open in the side panel instead of replacing the selection. |
 | `cryptoToolkit.preferredEncoding` | `utf8`, `hex`, `base64` | `utf8` | Default decoding for secrets, keys, IVs and binary values. |
 | `cryptoToolkit.showNotifications` | boolean | `true` | Show concise result notifications. |
 | `cryptoToolkit.autoCopyResults` | boolean | `false` | Copy successful results to clipboard in addition to output mode. |
 | `cryptoToolkit.randomTokenBytes` | number | `32` | Default secure random token size. |
 | `cryptoToolkit.smartDecode.minimumConfidence` | number `0-100` | `45` | Minimum Smart Detect score shown to users. |
 | `cryptoToolkit.smartDecode.maxCandidates` | number `1-20` | `8` | Maximum Smart Detect candidates considered in details. |
-| `cryptoToolkit.smartDecode.showLowConfidence` | boolean | `false` | Include noisy low-confidence candidates in details. |
-| `cryptoToolkit.smartDecode.includeReasons` | boolean | `true` | Include scoring reasons in Smart Detect details. |
+| `cryptoToolkit.smartDecode.showLowConfidence` | boolean | `false` | List candidates below the minimum confidence in Smart Detect details. |
+| `cryptoToolkit.smartDecode.includeReasons` | boolean | `true` | Show why the best match was detected in Smart Detect details. |
 
 ## JWT Decode
 
@@ -111,6 +111,8 @@ Then run:
 ```text
 Crypto -> JWT -> Decode JWT
 ```
+
+With the default `replace` output mode the result opens in the side panel, so the token is never overwritten.
 
 Output contains decoded header, decoded payload, ISO helpers for `exp`, `iat`, and `nbf`, signature metadata, and warnings for malformed/expired/not-yet-valid tokens or `alg=none`.
 
@@ -139,6 +141,8 @@ AES encryption outputs JSON, making decryption easier and less error-prone:
 For CBC, `tag` is omitted.
 
 ## Privacy and security
+
+Crypto Toolkit also works in untrusted workspaces (Restricted Mode): it only processes the selected text and never runs workspace code.
 
 Crypto Toolkit is local-first by design: no telemetry, analytics, remote API calls, cloud services, hidden background workers, or secret persistence.
 

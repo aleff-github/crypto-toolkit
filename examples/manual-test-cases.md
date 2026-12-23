@@ -9,6 +9,7 @@ Use `manual-playground.txt` as the source file.
 - Selection-based categories such as Encode, Decode, Hash, HMAC, JWT, AES, and Smart are guarded by `editorHasSelection` in the menu.
 - `Crypto -> JWT -> Decode JWT` is the only visible JWT action.
 - There is no visible Recipes menu, Web Security menu, JWT Sign/Verify commands, Copy Header/Payload commands, Regex Extract, or AES-CTR.
-- JWT Decode respects `cryptoToolkit.outputMode` and does not force side panel.
+- JWT Decode respects `insert`, `clipboard` and `sidePanel`; with `replace` it opens the side panel so the token is not overwritten.
+- Cancelling any prompt with Esc shows no message and leaves the editor unchanged.
 - Smart Detect still opens a clean side panel.
 - Malformed inputs show clean VS Code errors and never crash the extension.

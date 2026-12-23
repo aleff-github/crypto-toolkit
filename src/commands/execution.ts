@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { getSettings } from '../config/settings';
 import { showResultPanel } from '../panels/resultPanel';
-import { toUserMessage, UserFacingError } from '../utils/errors';
+import { OperationCancelledError, toUserMessage, UserFacingError } from '../utils/errors';
 import { Operation, OperationResult } from './types';
 
 function normalizeResult(result: OperationResult | string, fallbackTitle: string): OperationResult {
@@ -105,6 +105,9 @@ export async function executeOperation(operation: Operation, commandId: string):
       void vscode.window.showInformationMessage(`Crypto Toolkit: ${operation.title}${suffix}`);
     }
   } catch (error) {
+    if (error instanceof OperationCancelledError) {
+      return;
+    }
     void vscode.window.showErrorMessage(`Crypto Toolkit: ${toUserMessage(error)}`);
   }
 }

@@ -2,7 +2,7 @@
   "name": "crypto-toolkit",
   "displayName": "Crypto Toolkit",
   "description": "Offline cryptography, encoding, hashing, JWT, AES, HMAC and developer utility toolkit for VS Code.",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "publisher": "aleff",
   "license": "GPL-3.0-or-later",
   "engines": {
@@ -93,12 +93,12 @@
         "cryptoToolkit.smartDecode.showLowConfidence": {
           "type": "boolean",
           "default": false,
-          "description": "Show low-confidence Smart Decode candidates. Useful while debugging detectors, but noisier."
+          "description": "List candidates below the minimum confidence among the other possible matches in Smart Detect details."
         },
         "cryptoToolkit.smartDecode.includeReasons": {
           "type": "boolean",
           "default": true,
-          "description": "Include scoring reasons in Smart Decode reports and candidate outputs."
+          "description": "Show why the best match was detected in Smart Detect details."
         }
       }
     },
@@ -537,5 +537,10 @@
   "homepage": "https://github.com/aleff-github/crypto-toolkit#readme",
   "extensionKind": [
     "workspace"
-  ]
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  }
 }

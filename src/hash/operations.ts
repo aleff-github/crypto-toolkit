@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { createHash, createHmac } from 'crypto';
 import { Operation } from '../commands/types';
 import { decodeByEncoding } from '../crypto/buffer';
-import { UserFacingError } from '../utils/errors';
+import { OperationCancelledError } from '../utils/errors';
 
 type HashAlgorithm = 'md5' | 'sha1' | 'sha256' | 'sha384' | 'sha512';
 
@@ -29,7 +29,7 @@ async function promptSecret(defaultEncoding: string): Promise<string> {
   });
 
   if (secret === undefined) {
-    throw new UserFacingError('Operation cancelled.');
+    throw new OperationCancelledError();
   }
 
   return secret;

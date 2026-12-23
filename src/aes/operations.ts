@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
 import { Operation, PreferredEncoding } from '../commands/types';
 import { decodeByEncoding, decodedBytesResult } from '../crypto/buffer';
-import { UserFacingError } from '../utils/errors';
+import { OperationCancelledError, UserFacingError } from '../utils/errors';
 
 type AesMode = 'cbc' | 'gcm';
 type Direction = 'encrypt' | 'decrypt';
@@ -40,7 +40,7 @@ async function pickEncoding(title: string, fallback: PreferredEncoding): Promise
   });
 
   if (!selected) {
-    throw new UserFacingError('Operation cancelled.');
+    throw new OperationCancelledError();
   }
 
   return selected as PreferredEncoding;
@@ -55,7 +55,7 @@ async function promptSecretValue(title: string, prompt: string, password: boolea
   });
 
   if (value === undefined) {
-    throw new UserFacingError('Operation cancelled.');
+    throw new OperationCancelledError();
   }
 
   return value;
@@ -78,7 +78,7 @@ async function promptIv(mode: AesMode, fallbackEncoding: PreferredEncoding): Pro
   });
 
   if (!generate) {
-    throw new UserFacingError('Operation cancelled.');
+    throw new OperationCancelledError();
   }
 
   if (generate === 'Generate secure random IV/nonce') {
