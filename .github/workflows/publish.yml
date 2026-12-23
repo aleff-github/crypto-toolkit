@@ -128,7 +128,8 @@ jobs:
           unzip -Z1 "$VSIX" > /tmp/crypto-vsix-files.txt
           grep -Fxq 'extension/dist/extension.js' /tmp/crypto-vsix-files.txt
           grep -Fxq 'extension/package.json' /tmp/crypto-vsix-files.txt
-          grep -Fxq 'extension/README.md' /tmp/crypto-vsix-files.txt
+          # vsce stores the README as readme.md.
+          grep -Fxiq 'extension/README.md' /tmp/crypto-vsix-files.txt
           unzip -p "$VSIX" extension/package.json | node -e '
             let input = "";
             process.stdin.on("data", chunk => input += chunk).on("end", () => {
